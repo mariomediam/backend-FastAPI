@@ -5,6 +5,10 @@ import os
 import sys
 import signal
 import structlog
+
+# Añadir el directorio raíz al path para importaciones
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from src.shared.infrastructure.messaging.pika_worker import PikaWorker, MessageProcessor
 from src.config import settings
 

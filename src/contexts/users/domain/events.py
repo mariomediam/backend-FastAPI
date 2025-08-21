@@ -1,19 +1,20 @@
 """
 Eventos del dominio de usuarios
 """
-from dataclasses import dataclass
 from typing import Any, Dict, Optional
 from uuid import UUID
 
 from src.shared.domain.events import DomainEvent, IntegrationEvent
 
 
-@dataclass
 class UserCreatedEvent(DomainEvent):
     """Evento disparado cuando se crea un usuario"""
-    user_id: UUID
-    name: str
-    email: str
+    
+    def __init__(self, user_id: UUID, name: str, email: str):
+        super().__init__()
+        self.user_id = user_id
+        self.name = name
+        self.email = email
     
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -26,14 +27,23 @@ class UserCreatedEvent(DomainEvent):
         }
 
 
-@dataclass
 class UserUpdatedEvent(DomainEvent):
     """Evento disparado cuando se actualiza un usuario"""
-    user_id: UUID
-    old_name: Optional[str] = None
-    new_name: Optional[str] = None
-    old_email: Optional[str] = None
-    new_email: Optional[str] = None
+    
+    def __init__(
+        self, 
+        user_id: UUID, 
+        old_name: Optional[str] = None,
+        new_name: Optional[str] = None,
+        old_email: Optional[str] = None,
+        new_email: Optional[str] = None
+    ):
+        super().__init__()
+        self.user_id = user_id
+        self.old_name = old_name
+        self.new_name = new_name
+        self.old_email = old_email
+        self.new_email = new_email
     
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -48,12 +58,14 @@ class UserUpdatedEvent(DomainEvent):
         }
 
 
-@dataclass
 class UserCreatedIntegrationEvent(IntegrationEvent):
     """Evento de integración para comunicar la creación de usuario a otros contexts"""
-    user_id: UUID
-    name: str
-    email: str
+    
+    def __init__(self, user_id: UUID, name: str, email: str):
+        super().__init__()
+        self.user_id = user_id
+        self.name = name
+        self.email = email
     
     def to_dict(self) -> Dict[str, Any]:
         return {

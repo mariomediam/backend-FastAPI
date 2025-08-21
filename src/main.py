@@ -39,7 +39,11 @@ logger = structlog.get_logger()
 
 # Container de dependencias
 container = Container()
-container.config.from_pydantic(settings)
+container.config.database_url.from_value(settings.database_url)
+container.config.rabbitmq_url.from_value(settings.rabbitmq_url)
+container.config.secret_key.from_value(settings.secret_key)
+container.config.algorithm.from_value(settings.algorithm)
+container.config.access_token_expire_minutes.from_value(settings.access_token_expire_minutes)
 container.wire(modules=[
     "src.contexts.users.infrastructure.repositories.user_repository",
     "src.contexts.auth.infrastructure.repositories.auth_repository",

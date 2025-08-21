@@ -1,7 +1,6 @@
 """
 Entidades del dominio de usuarios
 """
-from dataclasses import dataclass
 from typing import Optional
 from uuid import UUID
 
@@ -10,18 +9,18 @@ from src.shared.domain.value_objects import Email, Password
 from .events import UserCreatedEvent, UserUpdatedEvent
 
 
-@dataclass
 class User(AggregateRoot):
     """Entidad Usuario del dominio"""
-    name: str
-    email: Email
-    password: Password
-    is_active: bool = True
     
-    def __post_init__(self):
-        """Validaciones post inicialización"""
-        if not self.name or len(self.name.strip()) < 2:
+    def __init__(self, name: str, email: Email, password: Password, is_active: bool = True):
+        super().__init__()
+        if not name or len(name.strip()) < 2:
             raise ValueError("User name must be at least 2 characters long")
+        
+        self.name = name.strip()
+        self.email = email
+        self.password = password
+        self.is_active = is_active
     
     @classmethod
     def create(cls, name: str, email_value: str, hashed_password: str) -> 'User':

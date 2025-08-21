@@ -9,7 +9,7 @@ from src.shared.domain.exceptions import UnauthorizedException
 from src.shared.infrastructure.container import Container
 from src.shared.infrastructure.messaging.rabbitmq import RabbitMQManager
 from src.config import Settings
-from ...users.domain.repositories import UserRepository
+from src.contexts.users.domain.repositories import UserRepository
 from ..commands import AuthenticateUserCommand
 from ..dtos import AuthTokenDto
 from ...domain.entities import AuthSession

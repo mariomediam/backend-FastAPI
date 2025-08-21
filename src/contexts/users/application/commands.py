@@ -1,29 +1,31 @@
 """
 Comandos del contexto de usuarios
 """
-from dataclasses import dataclass
 from uuid import UUID
 
 from src.shared.application.cqrs import Command
 
 
-@dataclass
 class CreateUserCommand(Command):
     """Comando para crear un usuario"""
-    name: str
-    email: str
-    password: str
+    
+    def __init__(self, name: str, email: str, password: str):
+        self.name = name
+        self.email = email
+        self.password = password
 
 
-@dataclass
 class UpdateUserCommand(Command):
     """Comando para actualizar un usuario"""
-    user_id: UUID
-    name: str
-    email: str
+    
+    def __init__(self, user_id: UUID, name: str, email: str):
+        self.user_id = user_id
+        self.name = name
+        self.email = email
 
 
-@dataclass
 class DeleteUserCommand(Command):
     """Comando para eliminar un usuario"""
-    user_id: UUID
+    
+    def __init__(self, user_id: UUID):
+        self.user_id = user_id

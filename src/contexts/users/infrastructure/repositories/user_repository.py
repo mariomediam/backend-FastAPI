@@ -7,7 +7,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from dependency_injector.wiring import Provide, inject
 
-from src.shared.infrastructure.container import Container
 from src.shared.infrastructure.database import DatabaseManager
 from src.shared.domain.value_objects import Email, Password
 from ...domain.entities import User
@@ -18,11 +17,7 @@ from ..models import UserModel
 class SQLAlchemyUserRepository(UserRepository):
     """Implementación de UserRepository con SQLAlchemy"""
     
-    @inject
-    def __init__(
-        self,
-        db_manager: DatabaseManager = Provide[Container.database_manager]
-    ):
+    def __init__(self, db_manager: DatabaseManager):
         self.db_manager = db_manager
     
     async def save(self, user: User) -> User:

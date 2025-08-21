@@ -29,7 +29,7 @@ services:
       - hexagonal-network
 
   rabbitmq:
-    image: rabbitmq:3.13.7-management
+    image: rabbitmq:3.13-management
     environment:
       - RABBITMQ_DEFAULT_USER=guest
       - RABBITMQ_DEFAULT_PASS=guest

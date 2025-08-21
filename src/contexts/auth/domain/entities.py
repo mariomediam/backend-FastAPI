@@ -1,7 +1,6 @@
 """
 Entidades del dominio de autenticación
 """
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Optional
 from uuid import UUID
@@ -11,24 +10,33 @@ from src.shared.domain.value_objects import Email
 from .events import UserAuthenticatedEvent, TokenRefreshedEvent
 
 
-@dataclass
 class AuthSession(AggregateRoot):
     """Entidad para manejar sesiones de autenticación"""
-    user_id: UUID
-    email: Email
-    access_token: str
-    refresh_token: Optional[str] = None
-    expires_at: Optional[datetime] = None
-    is_active: bool = True
     
-    def __post_init__(self):
-        """Validaciones post inicialización"""
-        if not self.access_token:
+    def __init__(
+        self, 
+        user_id: UUID, 
+        email: Email, 
+        access_token: str,
+        refresh_token: Optional[str] = None,
+        expires_at: Optional[datetime] = None,
+        is_active: bool = True
+    ):
+        super().__init__()
+        if not access_token:
             raise ValueError("Access token cannot be empty")
         
-        if not self.expires_at:
+        self.user_id = user_id
+        self.email = email
+        self.access_token = access_token
+        self.refresh_token = refresh_token
+        self.is_active = is_active
+        
+        if not expires_at:
             # Por defecto, expira en 30 minutos
             self.expires_at = datetime.utcnow() + timedelta(minutes=30)
+        else:
+            self.expires_at = expires_at
     
     @classmethod
     def create(

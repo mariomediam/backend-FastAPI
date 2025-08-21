@@ -9,13 +9,11 @@ from typing import Any, Generic, TypeVar
 TResult = TypeVar('TResult')
 
 
-@dataclass
 class Command(ABC):
     """Comando base para operaciones de escritura"""
     pass
 
 
-@dataclass
 class Query(ABC):
     """Query base para operaciones de lectura"""
     pass
