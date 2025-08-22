@@ -1,21 +1,23 @@
 """
-Entidades del dominio de usuarios
+Entidad User simplificada - Para Junior Developers
 """
-from typing import Optional
-from uuid import UUID
-
-from src.shared.domain.entities import AggregateRoot
-from src.shared.domain.value_objects import Email, Password
-from .events import UserCreatedEvent, UserUpdatedEvent
+from src.shared.domain.entities import DomainEntity
+from src.shared.domain.value_objects import Email, HashedPassword
+from src.shared.domain.events import EventTypes
 
 
-class User(AggregateRoot):
-    """Entidad Usuario del dominio"""
+class User(DomainEntity):
+    """
+    Entidad Usuario del dominio - Versión simplificada.
+    Representa un usuario en el sistema con validaciones básicas.
+    """
     
-    def __init__(self, name: str, email: Email, password: Password, is_active: bool = True):
+    def __init__(self, name: str, email: Email, password: HashedPassword, is_active: bool = True):
         super().__init__()
+        
+        # Validación simple
         if not name or len(name.strip()) < 2:
-            raise ValueError("User name must be at least 2 characters long")
+            raise ValueError("El nombre debe tener al menos 2 caracteres")
         
         self.name = name.strip()
         self.email = email
@@ -24,61 +26,78 @@ class User(AggregateRoot):
     
     @classmethod
     def create(cls, name: str, email_value: str, hashed_password: str) -> 'User':
-        """Factory method para crear un usuario"""
+        """
+        Método factory para crear un usuario.
+        Crea el usuario y genera un evento automáticamente.
+        """
         email = Email(email_value)
-        password = Password(hashed_password)
+        password = HashedPassword(hashed_password)
         
-        user = cls(
-            name=name.strip(),
-            email=email,
-            password=password
-        )
+        user = cls(name, email, password)
         
-        # Añadir evento de dominio
-        user.add_domain_event(UserCreatedEvent(
-            user_id=user.id,
-            name=user.name,
-            email=user.email.value
-        ))
+        # Añadir evento simple
+        user.add_event(EventTypes.USER_CREATED, {
+            "user_id": str(user.id),
+            "name": user.name,
+            "email": user.email.value
+        })
         
         return user
     
     def update_name(self, new_name: str) -> None:
         """Actualiza el nombre del usuario"""
         if not new_name or len(new_name.strip()) < 2:
-            raise ValueError("User name must be at least 2 characters long")
+            raise ValueError("El nombre debe tener al menos 2 caracteres")
         
         old_name = self.name
         self.name = new_name.strip()
-        self.mark_as_updated()
+        self.update_timestamp()
         
-        # Añadir evento de dominio
-        self.add_domain_event(UserUpdatedEvent(
-            user_id=self.id,
-            old_name=old_name,
-            new_name=self.name
-        ))
-    
-    def update_email(self, new_email_value: str) -> None:
-        """Actualiza el email del usuario"""
-        new_email = Email(new_email_value)
-        old_email = self.email.value
-        self.email = new_email
-        self.mark_as_updated()
-        
-        # Añadir evento de dominio
-        self.add_domain_event(UserUpdatedEvent(
-            user_id=self.id,
-            old_email=old_email,
-            new_email=self.email.value
-        ))
+        # Añadir evento de actualización
+        self.add_event(EventTypes.USER_UPDATED, {
+            "user_id": str(self.id),
+            "field": "name",
+            "old_value": old_name,
+            "new_value": self.name
+        })
     
     def deactivate(self) -> None:
         """Desactiva el usuario"""
+        if not self.is_active:
+            return  # Ya está desactivado
+        
         self.is_active = False
-        self.mark_as_updated()
+        self.update_timestamp()
+        
+        self.add_event(EventTypes.USER_UPDATED, {
+            "user_id": str(self.id),
+            "field": "is_active",
+            "old_value": True,
+            "new_value": False
+        })
     
     def activate(self) -> None:
         """Activa el usuario"""
+        if self.is_active:
+            return  # Ya está activado
+        
         self.is_active = True
-        self.mark_as_updated()
+        self.update_timestamp()
+        
+        self.add_event(EventTypes.USER_UPDATED, {
+            "user_id": str(self.id),
+            "field": "is_active",
+            "old_value": False,
+            "new_value": True
+        })
+    
+    def to_dict(self) -> dict:
+        """Convierte el usuario a diccionario para APIs"""
+        return {
+            "id": str(self.id),
+            "name": self.name,
+            "email": self.email.value,
+            "is_active": self.is_active,
+            "created_at": self.created_at.isoformat(),
+            "updated_at": self.updated_at.isoformat()
+        }

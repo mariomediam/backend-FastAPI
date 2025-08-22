@@ -1,50 +1,61 @@
 """
-Entidades base del dominio
+Entidades base del dominio - Versión Simplificada para Junior Developers
 """
-from abc import ABC
 from datetime import datetime
 from typing import List
 from uuid import UUID, uuid4
 
-from .events import DomainEvent
 
-
-class Entity(ABC):
-    """Entidad base con identidad única"""
+class BaseEntity:
+    """
+    Entidad base simple con identidad única.
+    Todas las entidades del dominio heredan de esta clase.
+    """
     
     def __init__(self):
-        self.id: UUID = uuid4()
+        self.id: UUID = uuid4()  # ID único automático
+        self.created_at: datetime = datetime.utcnow()
+        self.updated_at: datetime = datetime.utcnow()
     
     def __eq__(self, other) -> bool:
-        if not isinstance(other, Entity):
+        """Dos entidades son iguales si tienen el mismo ID"""
+        if not isinstance(other, BaseEntity):
             return False
         return self.id == other.id
     
     def __hash__(self) -> int:
+        """Permite usar entidades en sets y como keys de diccionarios"""
         return hash(self.id)
+    
+    def update_timestamp(self) -> None:
+        """Actualiza el timestamp de modificación"""
+        self.updated_at = datetime.utcnow()
 
 
-class AggregateRoot(Entity):
-    """Raíz de agregado que maneja eventos del dominio"""
+class DomainEntity(BaseEntity):
+    """
+    Entidad del dominio que puede generar eventos.
+    Simplificado para ser fácil de entender.
+    """
     
     def __init__(self):
         super().__init__()
-        self._domain_events: List[DomainEvent] = []
-        self.created_at: datetime = datetime.utcnow()
-        self.updated_at: datetime = datetime.utcnow()
+        self.events: List[dict] = []  # Lista simple de eventos
     
-    def add_domain_event(self, event: DomainEvent) -> None:
-        """Añade un evento del dominio"""
-        self._domain_events.append(event)
+    def add_event(self, event_type: str, event_data: dict) -> None:
+        """Añade un evento simple al dominio"""
+        event = {
+            "type": event_type,
+            "data": event_data,
+            "occurred_at": datetime.utcnow().isoformat(),
+            "entity_id": str(self.id)
+        }
+        self.events.append(event)
     
-    def clear_domain_events(self) -> None:
-        """Limpia los eventos del dominio"""
-        self._domain_events.clear()
+    def get_events(self) -> List[dict]:
+        """Obtiene todos los eventos pendientes"""
+        return self.events.copy()
     
-    def get_domain_events(self) -> List[DomainEvent]:
-        """Obtiene los eventos del dominio"""
-        return self._domain_events.copy()
-    
-    def mark_as_updated(self) -> None:
-        """Marca la entidad como actualizada"""
-        self.updated_at = datetime.utcnow()
+    def clear_events(self) -> None:
+        """Limpia los eventos después de procesarlos"""
+        self.events.clear()

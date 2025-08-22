@@ -6,7 +6,7 @@ import asyncio
 from typing import AsyncGenerator
 from uuid import uuid4
 
-from src.shared.domain.value_objects import Email, Password
+from src.shared.domain.value_objects import Email, HashedPassword
 from src.contexts.users.domain.entities import User
 from src.contexts.auth.domain.entities import AuthSession
 

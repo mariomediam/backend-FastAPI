@@ -23,6 +23,7 @@ dependency-injector==4.41.0
 pydantic==2.5.0
 pydantic[email]==2.5.0
 pydantic-settings==2.1.0
+PyJWT==2.8.0
 
 # Testing
 pytest==7.4.3

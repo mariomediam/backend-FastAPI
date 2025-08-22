@@ -43,7 +43,7 @@ services:
 
   worker:
     build: .
-    command: python src/worker.py
+    command: python src/simple_worker.py
     environment:
       - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/hexagonal_db
       - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/

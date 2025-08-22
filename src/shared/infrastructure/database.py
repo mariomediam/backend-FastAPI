@@ -24,22 +24,17 @@ class DatabaseManager:
             expire_on_commit=False
         )
     
-    async def get_session(self) -> AsyncGenerator[AsyncSession, None]:
-        """Obtiene una sesión de base de datos"""
-        async with self.session_factory() as session:
-            try:
-                yield session
-                await session.commit()
-            except Exception:
-                await session.rollback()
-                raise
-            finally:
-                await session.close()
+    def get_session(self):
+        """Obtiene una sesión de base de datos como context manager"""
+        return self.session_factory()
     
     async def create_tables(self):
         """Crea las tablas de la base de datos"""
+        from src.contexts.users.infrastructure.repositories.user_repository import metadata as users_metadata
+        from src.contexts.auth.infrastructure.repositories.auth_repository import metadata as auth_metadata
         async with self.engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
+            await conn.run_sync(users_metadata.create_all)
+            await conn.run_sync(auth_metadata.create_all)
     
     async def drop_tables(self):
         """Elimina las tablas de la base de datos"""

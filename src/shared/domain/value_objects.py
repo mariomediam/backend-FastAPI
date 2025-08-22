@@ -1,49 +1,55 @@
 """
-Value Objects compartidos entre contexts
+Value Objects simples - Versión para Junior Developers
 """
 import re
-from abc import ABC
-from dataclasses import dataclass
-from typing import Any
 
 
-class ValueObject(ABC):
-    """Clase base para Value Objects"""
+class Email:
+    """
+    Value Object simple para email.
+    Valida formato y es inmutable.
+    """
     
-    def __eq__(self, other: Any) -> bool:
-        if not isinstance(other, self.__class__):
-            return False
-        return self.__dict__ == other.__dict__
-    
-    def __hash__(self) -> int:
-        return hash(tuple(sorted(self.__dict__.items())))
-
-
-@dataclass(frozen=True)
-class Email(ValueObject):
-    """Value Object para email"""
-    value: str
-    
-    def __post_init__(self):
-        if not self._is_valid_email(self.value):
-            raise ValueError(f"Invalid email format: {self.value}")
+    def __init__(self, value: str):
+        if not self._is_valid_email(value):
+            raise ValueError(f"Email inválido: {value}")
+        self.value = value
     
     def _is_valid_email(self, email: str) -> bool:
+        """Valida formato de email básico"""
         pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
         return bool(re.match(pattern, email))
     
     def __str__(self) -> str:
         return self.value
-
-
-@dataclass(frozen=True)
-class Password(ValueObject):
-    """Value Object para contraseña hasheada"""
-    hashed_value: str
     
-    def __post_init__(self):
-        if not self.hashed_value:
-            raise ValueError("Password hash cannot be empty")
+    def __eq__(self, other) -> bool:
+        if not isinstance(other, Email):
+            return False
+        return self.value == other.value
+    
+    def __hash__(self) -> int:
+        return hash(self.value)
+
+
+class HashedPassword:
+    """
+    Value Object simple para contraseña hasheada.
+    Solo almacena el hash, nunca la contraseña en texto plano.
+    """
+    
+    def __init__(self, hashed_value: str):
+        if not hashed_value or len(hashed_value) < 10:
+            raise ValueError("Hash de contraseña inválido")
+        self.hashed_value = hashed_value
     
     def __str__(self) -> str:
-        return "[PROTECTED]"
+        return "[CONTRASEÑA PROTEGIDA]"
+    
+    def __eq__(self, other) -> bool:
+        if not isinstance(other, HashedPassword):
+            return False
+        return self.hashed_value == other.hashed_value
+    
+    def __hash__(self) -> int:
+        return hash(self.hashed_value)

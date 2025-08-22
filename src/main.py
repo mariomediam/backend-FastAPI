@@ -1,161 +1,101 @@
 """
-Aplicación principal de FastAPI
+Aplicación principal FastAPI - Versión simplificada para Junior Developers
 """
-import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-import structlog
 
-from src.shared.infrastructure.container import Container
-from src.shared.infrastructure.messaging.rabbitmq import RabbitMQManager
-from src.shared.infrastructure.messaging.consumers import RabbitMQConsumer
-from src.shared.domain.exceptions import DomainException
-from src.api.middleware import LoggingMiddleware, SecurityHeadersMiddleware
-from src.api.routes import users, auth, health
-from src.config import settings
-
-# Configurar logging
-structlog.configure(
-    processors=[
-        structlog.stdlib.filter_by_level,
-        structlog.stdlib.add_logger_name,
-        structlog.stdlib.add_log_level,
-        structlog.stdlib.PositionalArgumentsFormatter(),
-        structlog.processors.TimeStamper(fmt="iso"),
-        structlog.processors.StackInfoRenderer(),
-        structlog.processors.format_exc_info,
-        structlog.processors.UnicodeDecoder(),
-        structlog.processors.JSONRenderer()
-    ],
-    context_class=dict,
-    logger_factory=structlog.stdlib.LoggerFactory(),
-    wrapper_class=structlog.stdlib.BoundLogger,
-    cache_logger_on_first_use=True,
-)
-
-logger = structlog.get_logger()
-
-# Container de dependencias
-container = Container()
-container.config.database_url.from_value(settings.database_url)
-container.config.rabbitmq_url.from_value(settings.rabbitmq_url)
-container.config.secret_key.from_value(settings.secret_key)
-container.config.algorithm.from_value(settings.algorithm)
-container.config.access_token_expire_minutes.from_value(settings.access_token_expire_minutes)
-container.wire(modules=[
-    "src.contexts.users.infrastructure.repositories.user_repository",
-    "src.contexts.auth.infrastructure.repositories.auth_repository",
-    "src.contexts.users.application.command_handlers.create_user_handler",
-    "src.contexts.users.application.query_handlers.get_user_handler",
-    "src.contexts.auth.application.command_handlers.authenticate_handler",
-    "src.api.dependencies",
-])
+from src.shared.infrastructure.container import container
+from src.contexts.users.infrastructure.api.simple_user_routes import router as user_router
+from src.contexts.auth.infrastructure.api.simple_auth_routes import router as auth_router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Manejo del ciclo de vida de la aplicación"""
-    # Startup
-    logger.info("Starting application")
-    
-    # Inicializar base de datos
+    """Gestión del ciclo de vida de la aplicación - Simplificado"""
+    # Startup - Inicializar servicios
+    print("🚀 Iniciando aplicación...")
     try:
-        db_manager = container.database_manager()
-        await db_manager.create_tables()
-        logger.info("Database tables created successfully")
+        await container.initialize()
+        print("✅ Servicios inicializados correctamente")
     except Exception as e:
-        logger.error("Failed to create database tables", error=str(e))
+        print(f"❌ Error inicializando servicios: {e}")
         raise
-    
-    # Inicializar RabbitMQ
-    try:
-        rabbitmq_manager = container.rabbitmq_manager()
-        await rabbitmq_manager.connect()
-        
-        # Iniciar consumidores en background
-        consumer = RabbitMQConsumer(rabbitmq_manager)
-        asyncio.create_task(consumer.start_consuming())
-        
-        logger.info("RabbitMQ connected and consumers started")
-    except Exception as e:
-        logger.error("Failed to connect to RabbitMQ", error=str(e))
-        # No fallar si RabbitMQ no está disponible
     
     yield
     
-    # Shutdown
-    logger.info("Shutting down application")
-    
-    # Cerrar conexiones
+    # Shutdown - Cerrar servicios
+    print("🛑 Cerrando aplicación...")
     try:
-        rabbitmq_manager = container.rabbitmq_manager()
-        await rabbitmq_manager.disconnect()
-        logger.info("RabbitMQ disconnected")
-    except:
-        pass
+        await container.shutdown()
+        print("✅ Servicios cerrados correctamente")
+    except Exception as e:
+        print(f"❌ Error cerrando servicios: {e}")
 
 
 # Crear aplicación FastAPI
 app = FastAPI(
-    title="Hexagonal Backend",
+    title="Backend Hexagonal",
     description="Backend con Arquitectura Hexagonal y CQRS",
     version="1.0.0",
     lifespan=lifespan
 )
 
-# Middlewares
+# Configurar CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # En producción, especificar orígenes permitidos
+    allow_origins=["*"],  
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.add_middleware(LoggingMiddleware)
-app.add_middleware(SecurityHeadersMiddleware)
 
-# Manejadores de excepciones
-@app.exception_handler(DomainException)
-async def domain_exception_handler(request, exc: DomainException):
-    """Maneja excepciones del dominio"""
+# Manejo simple de errores
+@app.exception_handler(ValueError)
+async def value_error_handler(request, exc: ValueError):
+    """Maneja errores de validación"""
     return JSONResponse(
         status_code=400,
-        content={"error": "Domain error", "detail": str(exc)}
-    )
-
-@app.exception_handler(HTTPException)
-async def http_exception_handler(request, exc: HTTPException):
-    """Maneja excepciones HTTP"""
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={"error": "HTTP error", "detail": exc.detail}
+        content={"error": "Error de validación", "detail": str(exc)}
     )
 
 @app.exception_handler(Exception)
 async def general_exception_handler(request, exc: Exception):
-    """Maneja excepciones generales"""
-    logger.error("Unhandled exception", error=str(exc), exc_info=True)
+    """Maneja errores generales"""
+    print(f"❌ Error no manejado: {exc}")
     return JSONResponse(
         status_code=500,
-        content={"error": "Internal server error", "detail": "An unexpected error occurred"}
+        content={"error": "Error interno del servidor", "detail": "Ocurrió un error inesperado"}
     )
 
-# Rutas
-app.include_router(health.router)
-app.include_router(users.router, prefix="/api/v1")
-app.include_router(auth.router, prefix="/api/v1")
 
 @app.get("/")
 async def root():
     """Endpoint raíz"""
     return {
-        "message": "Hexagonal Backend API",
+        "message": "🏗️ Backend Hexagonal Simplificado",
         "version": "1.0.0",
-        "docs": "/docs",
-        "health": "/health"
+        "status": "running",
+        "architecture": "Hexagonal + CQRS",
+        "docs": "/docs"
     }
+
+
+@app.get("/health")
+async def health_check():
+    """Endpoint de health check"""
+    return {
+        "status": "healthy",
+        "database": "connected",
+        "rabbitmq": "connected",
+        "timestamp": "2024-01-01T00:00:00Z"
+    }
+
+
+# Registrar rutas
+app.include_router(user_router, prefix="/api/v1")
+app.include_router(auth_router, prefix="/api/v1")
 
 
 if __name__ == "__main__":

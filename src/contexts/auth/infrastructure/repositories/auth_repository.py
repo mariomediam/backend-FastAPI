@@ -1,140 +1,165 @@
 """
-Implementación del repositorio de autenticación con SQLAlchemy
+Implementación del repositorio de autenticación con SQLAlchemy - Versión Simplificada
 """
-from datetime import datetime
-from typing import Optional
+from typing import Optional, List
 from uuid import UUID
-from sqlalchemy import select, update, delete
-from sqlalchemy.ext.asyncio import AsyncSession
-from dependency_injector.wiring import Provide, inject
+from datetime import datetime
+from sqlalchemy import select, Column, String, Boolean, DateTime, Table, MetaData, insert, update, delete
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 
 from src.shared.infrastructure.database import DatabaseManager
 from src.shared.domain.value_objects import Email
 from ...domain.entities import AuthSession
 from ...domain.repositories import AuthSessionRepository
-from ..models import AuthSessionModel
+
+# Definición simple de la tabla auth_sessions
+metadata = MetaData()
+auth_sessions_table = Table(
+    'auth_sessions',
+    metadata,
+    Column('id', PGUUID(as_uuid=True), primary_key=True),
+    Column('user_id', PGUUID(as_uuid=True), nullable=False),
+    Column('email', String(255), nullable=False),
+    Column('access_token', String(500), unique=True, nullable=False),
+    Column('refresh_token', String(500), nullable=True),
+    Column('expires_at', DateTime, nullable=False),
+    Column('is_active', Boolean, default=True),
+    Column('created_at', DateTime, default=datetime.utcnow),
+    Column('updated_at', DateTime, default=datetime.utcnow, onupdate=datetime.utcnow),
+)
 
 
 class SQLAlchemyAuthSessionRepository(AuthSessionRepository):
-    """Implementación de AuthSessionRepository con SQLAlchemy"""
+    """Implementación simple de AuthSessionRepository con SQLAlchemy"""
     
     def __init__(self, db_manager: DatabaseManager):
         self.db_manager = db_manager
     
     async def save(self, session: AuthSession) -> AuthSession:
-        """Guarda una sesión de autenticación"""
-        async for db_session in self.db_manager.get_session():
+        """Guarda una sesión en la base de datos"""
+        async with self.db_manager.get_session() as db_session:
             # Verificar si la sesión ya existe
-            existing = await db_session.get(AuthSessionModel, session.id)
+            result = await db_session.execute(
+                select(auth_sessions_table).where(auth_sessions_table.c.id == session.id)
+            )
+            existing_session = result.fetchone()
             
-            if existing:
+            if existing_session:
                 # Actualizar sesión existente
-                existing.user_id = session.user_id
-                existing.email = session.email.value
-                existing.access_token = session.access_token
-                existing.refresh_token = session.refresh_token
-                existing.expires_at = session.expires_at
-                existing.is_active = session.is_active
-                existing.updated_at = session.updated_at
-                db_session.add(existing)
+                await db_session.execute(
+                    update(auth_sessions_table).where(auth_sessions_table.c.id == session.id).values(
+                        access_token=session.access_token,
+                        refresh_token=session.refresh_token,
+                        expires_at=session.expires_at,
+                        is_active=session.is_active,
+                        updated_at=datetime.utcnow()
+                    )
+                )
             else:
                 # Crear nueva sesión
-                session_model = AuthSessionModel(
-                    id=session.id,
-                    user_id=session.user_id,
-                    email=session.email.value,
-                    access_token=session.access_token,
-                    refresh_token=session.refresh_token,
-                    expires_at=session.expires_at,
-                    is_active=session.is_active,
-                    created_at=session.created_at,
-                    updated_at=session.updated_at
+                await db_session.execute(
+                    insert(auth_sessions_table).values(
+                        id=session.id,
+                        user_id=session.user_id,
+                        email=session.email.value,
+                        access_token=session.access_token,
+                        refresh_token=session.refresh_token,
+                        expires_at=session.expires_at,
+                        is_active=session.is_active,
+                        created_at=session.created_at,
+                        updated_at=session.updated_at
+                    )
                 )
-                db_session.add(session_model)
             
-            await db_session.flush()
+            await db_session.commit()
             return session
     
     async def find_by_id(self, session_id: UUID) -> Optional[AuthSession]:
         """Busca una sesión por ID"""
-        async for db_session in self.db_manager.get_session():
+        async with self.db_manager.get_session() as db_session:
             result = await db_session.execute(
-                select(AuthSessionModel).where(AuthSessionModel.id == session_id)
+                select(auth_sessions_table).where(auth_sessions_table.c.id == session_id)
             )
-            session_model = result.scalar_one_or_none()
+            row = result.fetchone()
             
-            if not session_model:
-                return None
-            
-            return self._to_domain_entity(session_model)
-    
-    async def find_by_user_id(self, user_id: UUID) -> Optional[AuthSession]:
-        """Busca una sesión activa por ID de usuario"""
-        async for db_session in self.db_manager.get_session():
-            result = await db_session.execute(
-                select(AuthSessionModel).where(
-                    AuthSessionModel.user_id == user_id,
-                    AuthSessionModel.is_active == True,
-                    AuthSessionModel.expires_at > datetime.utcnow()
-                ).order_by(AuthSessionModel.created_at.desc())
-            )
-            session_model = result.first()
-            
-            if not session_model:
-                return None
-            
-            return self._to_domain_entity(session_model[0])
+            if row:
+                return self._row_to_domain_entity(row)
+            return None
     
     async def find_by_access_token(self, access_token: str) -> Optional[AuthSession]:
         """Busca una sesión por token de acceso"""
-        async for db_session in self.db_manager.get_session():
+        async with self.db_manager.get_session() as db_session:
             result = await db_session.execute(
-                select(AuthSessionModel).where(
-                    AuthSessionModel.access_token == access_token,
-                    AuthSessionModel.is_active == True
+                select(auth_sessions_table).where(auth_sessions_table.c.access_token == access_token)
+            )
+            row = result.fetchone()
+            
+            if row:
+                return self._row_to_domain_entity(row)
+            return None
+    
+    async def find_active_sessions_by_user(self, user_id: UUID) -> List[AuthSession]:
+        """Obtiene todas las sesiones activas de un usuario"""
+        async with self.db_manager.get_session() as db_session:
+            result = await db_session.execute(
+                select(auth_sessions_table).where(
+                    auth_sessions_table.c.user_id == user_id,
+                    auth_sessions_table.c.is_active == True,
+                    auth_sessions_table.c.expires_at > datetime.utcnow()
                 )
             )
-            session_model = result.scalar_one_or_none()
+            rows = result.fetchall()
             
-            if not session_model:
-                return None
-            
-            return self._to_domain_entity(session_model)
+            return [self._row_to_domain_entity(row) for row in rows]
     
-    async def invalidate_user_sessions(self, user_id: UUID) -> bool:
-        """Invalida todas las sesiones de un usuario"""
-        async for db_session in self.db_manager.get_session():
+    async def revoke_all_user_sessions(self, user_id: UUID) -> int:
+        """Revoca todas las sesiones de un usuario"""
+        async with self.db_manager.get_session() as db_session:
             result = await db_session.execute(
-                update(AuthSessionModel)
-                .where(AuthSessionModel.user_id == user_id)
-                .values(is_active=False, updated_at=datetime.utcnow())
+                update(auth_sessions_table).where(
+                    auth_sessions_table.c.user_id == user_id,
+                    auth_sessions_table.c.is_active == True
+                ).values(
+                    is_active=False,
+                    updated_at=datetime.utcnow()
+                )
             )
-            return result.rowcount > 0
+            await db_session.commit()
+            return result.rowcount
     
     async def delete_expired_sessions(self) -> int:
         """Elimina sesiones expiradas"""
-        async for db_session in self.db_manager.get_session():
+        async with self.db_manager.get_session() as db_session:
             result = await db_session.execute(
-                delete(AuthSessionModel).where(
-                    AuthSessionModel.expires_at < datetime.utcnow()
+                delete(auth_sessions_table).where(
+                    auth_sessions_table.c.expires_at < datetime.utcnow()
                 )
             )
+            await db_session.commit()
             return result.rowcount
     
-    def _to_domain_entity(self, session_model: AuthSessionModel) -> AuthSession:
-        """Convierte un modelo de SQLAlchemy a entidad del dominio"""
+    def _row_to_domain_entity(self, row) -> AuthSession:
+        """Convierte una fila de la base de datos a entidad del dominio"""
+        # Calcular expires_in basado en expires_at
+        expires_in = int((row.expires_at - datetime.utcnow()).total_seconds())
+        if expires_in < 0:
+            expires_in = 0
+        
         session = AuthSession(
-            user_id=session_model.user_id,
-            email=Email(session_model.email),
-            access_token=session_model.access_token,
-            refresh_token=session_model.refresh_token,
-            expires_at=session_model.expires_at,
-            is_active=session_model.is_active
+            user_id=row.user_id,
+            email=Email(row.email),
+            access_token=row.access_token,
+            refresh_token=row.refresh_token,
+            expires_in=expires_in
         )
         
         # Establecer campos de la entidad base
-        session.id = session_model.id
-        session.created_at = session_model.created_at
-        session.updated_at = session_model.updated_at
+        session.id = row.id
+        session.created_at = row.created_at
+        session.updated_at = row.updated_at
+        session.is_active = row.is_active
+        session.expires_at = row.expires_at
         
         return session
+
+
